@@ -1,15 +1,15 @@
 
-
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime, timezone
 
-SOURCES = [
-    "https://www.telesport.co.il/",
-    "https://www.livegames.co.il/"
-]
+SOURCES = {
+    "Telesport": "https://www.telesport.co.il/",
+    "LiveGames": "https://www.livegames.co.il/"
+}
 
-def check_source(url):
+
+def check_source(name, url):
     try:
         response = requests.get(
             url,
@@ -18,6 +18,7 @@ def check_source(url):
                 "User-Agent": "Mozilla/5.0"
             }
         )
+
         response.raise_for_status()
 
         soup = BeautifulSoup(
@@ -25,12 +26,15 @@ def check_source(url):
             "html.parser"
         )
 
+        title = (
+            soup.title.get_text(strip=True)
+            if soup.title else "Заголовок отсутствует"
+        )
+
         return {
-            "source": url,
-            "status": "available",
-            "title": soup.title.get_text(
-                strip=True
-            ) if soup.title else "No title",
+            "source": name,
+            "status": "Доступен",
+            "title": title,
             "checked_at": datetime.now(
                 timezone.utc
             ).isoformat()
@@ -38,20 +42,18 @@ def check_source(url):
 
     except requests.RequestException as error:
         return {
-            "source": url,
-            "status": "error",
-            "message": str(error)
+            "source": name,
+            "status": "Ошибка",
+            "title": str(error),
+            "checked_at": datetime.now(
+                timezone.utc
+            ).isoformat()
         }
 
 
 def check_all_sources():
     return [
-        check_source(url)
-        for url in SOURCES
+        check_source(name, url)
+        for name, url in SOURCES.items()
     ]
-
-
-if __name__ == "__main__":
-    for result in check_all_sources():
-        print(result)
 
