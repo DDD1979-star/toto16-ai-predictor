@@ -22,6 +22,7 @@ from history import init_history_db, save_round, get_history
 DB_NAME = "toto16_history.db"
 
 
+
 def poisson(k, xg):
     return math.exp(-xg) * xg**k / math.factorial(k)
 
@@ -31,22 +32,6 @@ def predict_match(home_xg, away_xg):
     draw = 0.0
     away = 0.0
 
-def estimate_xg(
-    goals_scored,
-    goals_conceded,
-    opponent_conceded,
-    home_advantage=1.10
-):
-    attack = max(goals_scored, 0.1)
-    defense = max(opponent_conceded, 0.1)
-
-    xg = (attack + defense) / 2
-
-    return round(
-        min(max(xg * home_advantage, 0.2), 4.0),
-        2
-    )
-    
     for h in range(11):
         for a in range(11):
             p = poisson(h, home_xg) * poisson(a, away_xg)
@@ -60,11 +45,15 @@ def estimate_xg(
 
     total = home + draw + away
 
+    if total == 0:
+        raise ValueError("Ошибка расчёта вероятностей")
+
     return {
         "1": round(home / total * 100, 1),
         "X": round(draw / total * 100, 1),
         "2": round(away / total * 100, 1)
     }
+
 
 
 def init_database():
@@ -536,13 +525,13 @@ if run_analysis:
         try:
             with st.spinner("Загружаем последние матчи..."):
 
-                home_form = load_team_form(
-                    int(home_id), api_key
-                )
+                home_form = load_team_form_v2(
+    int(home_id), api_key
+)
 
-                away_form = load_team_form(
-                    int(away_id), api_key
-                )
+away_form = load_team_form_v2(
+    int(away_id), api_key
+)
 
             st.success("Статистика успешно загружена!")
 
