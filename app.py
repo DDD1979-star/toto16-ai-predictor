@@ -514,3 +514,48 @@ if run_analysis:
         except Exception as error:
 
             st.error(f"Ошибка анализа: {error}")
+# =========================================
+# TOTO 16 VERSION 4.1
+# WINNER 16 LOADER
+# =========================================
+
+st.divider()
+st.header("🇮🇱 Автоматическая загрузка Winner 16")
+
+if st.button(
+    "ЗАГРУЗИТЬ ПОСЛЕДНИЙ КУПОН WINNER 16",
+    key="load_winner16_v41",
+    use_container_width=True
+):
+    try:
+        with st.spinner("Загружаем последний купон..."):
+
+            data = load_winner16()
+
+        matches = data.get("matches", [])
+
+        if len(matches) != 16:
+            st.warning(
+                f"Найдено матчей: {len(matches)}. "
+                "Ожидалось 16."
+            )
+        else:
+            st.success("Все 16 матчей загружены!")
+
+        st.session_state["winner16_data"] = data
+
+        st.subheader(
+            f"Тур: {data.get('round', 'Не определён')}"
+        )
+
+        if matches:
+            st.dataframe(
+                matches,
+                use_container_width=True,
+                hide_index=True
+            )
+        else:
+            st.error("Список матчей пуст.")
+
+    except Exception as error:
+        st.error(f"Ошибка загрузки Winner 16: {error}")
