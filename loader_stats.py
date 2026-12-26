@@ -4,10 +4,7 @@
 import requests
 import streamlit as st
 
-API_URL = "https://v3.football.api-sports.io"
-
-
-def load_team_form(team_id):
+API_URL = "https://v3.football.api-sports.iodef load_team_form_v2(team_id):
 
     api_key = st.secrets.get("API_FOOTBALL_KEY", "")
 
