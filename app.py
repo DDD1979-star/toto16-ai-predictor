@@ -815,3 +815,117 @@ if "imported_fixtures" in st.session_state:
     st.info(
         "Расписание сохранено в текущей сессии приложения."
     )
+# =========================================
+# TOTO 16 VERSION 3.4
+# IMPORTED FIXTURES + AI PREDICTION
+# =========================================
+
+st.divider()
+st.header("🏆 TOTO 16 — прогноз импортированного тура")
+
+if "imported_fixtures" not in st.session_state:
+
+    st.warning(
+        "Сначала импортируйте 16 матчей в разделе расписания."
+    )
+
+else:
+
+    imported = st.session_state["imported_fixtures"]
+
+    st.success(
+        f"Загружено матчей: {len(imported)}"
+    )
+
+    st.write(
+        "Введите ожидаемые голы (xG) для каждой команды."
+    )
+
+    with st.form("imported_coupon_analysis"):
+
+        prediction_fixtures = []
+
+        for i, match in enumerate(imported, 1):
+
+            st.markdown(
+                f"**Матч {i}: {match['home']} — {match['away']}**"
+            )
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                home_xg = st.number_input(
+                    "xG хозяев",
+                    min_value=0.1,
+                    max_value=5.0,
+                    value=1.3,
+                    step=0.1,
+                    key=f"import_hxg_{i}"
+                )
+
+            with col2:
+                away_xg = st.number_input(
+                    "xG гостей",
+                    min_value=0.1,
+                    max_value=5.0,
+                    value=1.1,
+                    step=0.1,
+                    key=f"import_axg_{i}"
+                )
+
+            prediction_fixtures.append({
+                "home": match["home"],
+                "away": match["away"],
+                "home_xg": home_xg,
+                "away_xg": away_xg
+            })
+
+        calculate = st.form_submit_button(
+            "РАССЧИТАТЬ ВСЕ 16 МАТЧЕЙ",
+            width="stretch"
+        )
+
+    if calculate:
+
+        try:
+
+            results = build_coupon(
+                prediction_fixtures
+            )
+
+            st.session_state["last_coupon"] = results
+
+            st.success(
+                "Расчёт всех 16 матчей завершён!"
+            )
+
+            st.subheader("Таблица прогнозов")
+
+            st.dataframe(
+                results,
+                width="stretch",
+                hide_index=True
+            )
+
+            combination = " | ".join(
+                row["Прогноз"] for row in results
+            )
+
+            st.subheader("Итоговая комбинация")
+
+            st.code(combination)
+
+            st.download_button(
+                "СКАЧАТЬ ПРОГНОЗ CSV",
+                data=__import__("pandas").DataFrame(
+                    results
+                ).to_csv(index=False).encode("utf-8-sig"),
+                file_name="toto16_predictions.csv",
+                mime="text/csv"
+            )
+
+        except Exception as error:
+
+            st.error(
+                f"Ошибка расчёта: {error}"
+            )
