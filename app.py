@@ -1,4 +1,4 @@
-
+from loader import load_winner16
 
 
 import streamlit as st
