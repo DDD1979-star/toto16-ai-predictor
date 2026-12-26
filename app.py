@@ -17,7 +17,7 @@ st.set_page_config(
     page_icon="⚽",
     layout="wide"
 )
-
+from history import init_history_db, save_round, get_history
 DB_NAME = "toto16_history.db"
 
 
@@ -958,7 +958,12 @@ if st.button(
         matches = data.get("matches", [])
 
         st.session_state["winner16_data"] = data
+saved = save_round(data)
 
+if saved:
+    st.success("Тур сохранён в истории!")
+else:
+    st.info("Этот тур уже есть в истории.")
         st.success("Загрузка завершена!")
 
         st.write(
@@ -994,3 +999,19 @@ if st.button(
         st.error(
             f"Ошибка загрузки Winner 16: {error}"
         )
+# TOTO 16 VERSION 3.7
+st.divider()
+st.header("📚 История Winner 16")
+
+history = get_history()
+
+if history:
+    for row in history:
+        st.write({
+            "ID": row[0],
+            "Тур": row[1],
+            "Матчей": row[2],
+            "Дата": row[4]
+        })
+else:
+    st.info("История пока пустая.")
