@@ -413,7 +413,7 @@ if st.button("ПРОВЕРИТЬ API"):
 # TOTO 16 VERSION 2.8
 # AUTOMATIC TEAM FORM ANALYSIS
 # ==========================================
-
+@st.cache_data(ttl=21600)
 def load_team_form(team_id, api_key):
 
     url = (
@@ -611,3 +611,29 @@ if run_analysis:
 
         except Exception as error:
             st.error(f"Ошибка анализа: {error}")
+# =================================
+# TOTO 16 VERSION 2.9
+# DATA CONTROL
+# =================================
+
+st.divider()
+st.header("🔄 Управление футбольными данными")
+
+st.write(
+    "Данные последних матчей сохраняются "
+    "в кэше на 6 часов."
+)
+
+if st.button("ОБНОВИТЬ ФУТБОЛЬНУЮ СТАТИСТИКУ"):
+
+    st.cache_data.clear()
+
+    st.success(
+        "Кэш очищен. При следующем запросе "
+        "статистика будет загружена заново."
+    )
+
+st.caption(
+    "Автоматическое обновление происходит "
+    "при следующем обращении к данным."
+)
