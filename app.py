@@ -944,55 +944,37 @@ else:
 st.divider()
 st.header("🇮🇱 Автоматическая загрузка Winner 16")
 
+
 if st.button(
     "ЗАГРУЗИТЬ ПОСЛЕДНИЙ КУПОН WINNER 16",
     width="stretch"
 ):
-
     try:
-
         with st.spinner("Загружаем купон..."):
-
             data = load_winner16()
 
         matches = data.get("matches", [])
 
         st.session_state["winner16_data"] = data
-saved = save_round(data)
 
-if saved:
-    st.success("Тур сохранён в истории!")
-else:
-    st.info("Этот тур уже есть в истории.")
-        st.success("Загрузка завершена!")
+        saved = save_round(data)
 
-        st.write(
-            "Номер тура:",
-            data.get("round") or "Не определён"
-        )
+        if saved:
+            st.success("Тур сохранён в истории!")
+        else:
+            st.info("Этот тур уже есть в истории.")
 
-        st.write(
-            "Количество матчей:",
-            data.get("count", len(matches))
-        )
-
-        st.write(
-            "Источник:",
-            data.get("source")
-        )
+        st.write("Номер тура:", data.get("round"))
+        st.write("Количество матчей:", len(matches))
 
         if matches:
-
-            st.subheader("Загруженные матчи")
-
             st.json(matches)
-
         else:
+            st.warning("Матчи не распознаны.")
 
-            st.warning(
-                "Источник доступен, но матчи не распознаны. "
-                "Нужно проверить формат страницы."
-            )
+    except Exception as error:
+        st.error(f"Ошибка загрузки: {error}")
+
 
     except Exception as error:
 
