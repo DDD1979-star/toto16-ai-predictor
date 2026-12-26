@@ -10,6 +10,12 @@ API_URL = "https://v3.football.api-sports.io"
 
 
 def load_team_form(team_id):
+    import streamlit as st
+
+    api_key = st.secrets.get("API_FOOTBALL_KEY")
+
+    if not api_key:
+        raise ValueError("API_FOOTBALL_KEY is missing")
 
     api_key = st.secrets.get("API_FOOTBALL_KEY")
 
