@@ -1,4 +1,5 @@
-from loader_stats import load_team_form
+from loader_stats import load_team_form_v2
+
 
 from coupon import build_coupon
 from xg_model import estimate_xg
