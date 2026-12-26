@@ -422,7 +422,7 @@ if st.button("ПРОВЕРИТЬ API"):
 # AUTOMATIC TEAM FORM ANALYSIS
 # ==========================================
 @st.cache_data(ttl=21600)
-def load_team_form(team_id, api_key):
+def load_team_form_v2(team_id, api_key):
 
     url = (
         "https://api.football-data.org/v4/"
