@@ -4,11 +4,14 @@ import math
 import sqlite3
 import json
 from datetime import datetime
+
 st.set_page_config(
     page_title="Toto 16 AI Predictor",
     page_icon="⚽",
     layout="wide"
 )
+
+DB_NAME = "toto16_history.db"
 
 
 def poisson(k, xg):
@@ -16,68 +19,9 @@ def poisson(k, xg):
 
 
 def predict_match(home_xg, away_xg):
-    home = draw = away = 0.0
-
-DB_NAME = "toto16_history.db"
-
-
-def init_database():
-    conn = sqlite3.connect(DB_NAME)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS predictions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            created_at TEXT,
-            coupon TEXT,
-            results TEXT
-        )
-    """)
-
-    conn.commit()
-    conn.close()
-
-
-def save_prediction(results):
-    conn = sqlite3.connect(DB_NAME)
-
-    coupon = " | ".join(
-        str(row["Прогноз"]) for row in results
-    )
-
-    conn.execute(
-        """
-        INSERT INTO predictions
-        (created_at, coupon, results)
-        VALUES (?, ?, ?)
-        """,
-        (
-            datetime.now().isoformat(timespec="seconds"),
-            coupon,
-            json.dumps(results, ensure_ascii=False)
-        )
-    )
-
-    conn.commit()
-    conn.close()
-
-
-def load_history():
-    conn = sqlite3.connect(DB_NAME)
-
-    rows = conn.execute(
-        """
-        SELECT created_at, coupon, results
-        FROM predictions
-        ORDER BY id DESC
-        LIMIT 30
-        """
-    ).fetchall()
-
-    conn.close()
-    return rows
-
-
-init_database()
+    home = 0.0
+    draw = 0.0
+    away = 0.0
 
     for h in range(11):
         for a in range(11):
@@ -99,23 +43,69 @@ init_database()
     }
 
 
+def init_database():
+    with sqlite3.connect(DB_NAME) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS predictions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT,
+                coupon TEXT,
+                results TEXT
+            )
+        """)
+
+
+def save_prediction(results):
+    coupon = " | ".join(
+        str(row["Прогноз"]) for row in results
+    )
+
+    with sqlite3.connect(DB_NAME) as conn:
+        conn.execute(
+            """
+            INSERT INTO predictions
+            (created_at, coupon, results)
+            VALUES (?, ?, ?)
+            """,
+            (
+                datetime.now().isoformat(timespec="seconds"),
+                coupon,
+                json.dumps(results, ensure_ascii=False)
+            )
+        )
+
+
+def load_history():
+    with sqlite3.connect(DB_NAME) as conn:
+        return conn.execute(
+            """
+            SELECT created_at, coupon, results
+            FROM predictions
+            ORDER BY id DESC
+            LIMIT 30
+            """
+        ).fetchall()
+
+
+init_database()
+
 st.title("⚽ TOTO 16 AI PREDICTOR")
-st.caption("Математический анализ 16 футбольных матчей")
+st.caption("Версия 2.5 — математический анализ и история прогнозов")
 
 st.info(
-    "Версия 2.4 — автономная модель Пуассона. "
-    "Данные команд и xG вводятся вручную."
+    "Введите ожидаемые голы xG для каждой команды. "
+    "Результаты являются вероятностными оценками."
 )
 
 with st.form("toto16_form"):
 
-    st.subheader("Введите 16 матчей")
+    st.subheader("16 футбольных матчей")
 
     matches = []
 
     for i in range(1, 17):
 
-        st.markdown(f"**Матч {i}**")
+        st.markdown(f"### Матч {i}")
 
         c1, c2 = st.columns(2)
 
@@ -160,20 +150,20 @@ with st.form("toto16_form"):
         st.divider()
 
     submitted = st.form_submit_button(
-        "РАССЧИТАТЬ ВСЕ 16 МАТЧЕЙ",
+        "РАССЧИТАТЬ 16 МАТЧЕЙ",
         width="stretch"
     )
 
 
 if submitted:
 
-    if any(not m["home"].strip() or not m["away"].strip()
-           for m in matches):
-
+    if any(
+        not m["home"].strip() or not m["away"].strip()
+        for m in matches
+    ):
         st.error("Заполните названия всех команд.")
 
     else:
-
         results = []
 
         for m in matches:
@@ -183,13 +173,10 @@ if submitted:
                 m["away_xg"]
             )
 
-            choices = [
-                ("1", prediction["1"]),
-                ("X", prediction["X"]),
-                ("2", prediction["2"])
-            ]
-
-            best = max(choices, key=lambda x: x[1])
+            best = max(
+                prediction,
+                key=prediction.get
+            )
 
             results.append({
                 "№": m["number"],
@@ -197,32 +184,30 @@ if submitted:
                 "1 %": prediction["1"],
                 "X %": prediction["X"],
                 "2 %": prediction["2"],
-                "Прогноз": best[0]
+                "Прогноз": best
             })
 
-        st.success("Расчёт 16 матчей завершён!")
-save_prediction(results)
-st.success("Прогноз сохранён в истории!")
+        st.success("Расчёт завершён!")
+
+        save_prediction(results)
+
+        st.success("Прогноз сохранён в истории.")
+
         st.subheader("Результаты анализа")
 
         st.dataframe(
             results,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
-        st.subheader("Бланк Toto 16")
+        st.subheader("Итоговый бланк")
 
-        coupon = " | ".join(
-            r["Прогноз"] for r in results
+        st.code(
+            " | ".join(r["Прогноз"] for r in results)
         )
 
-        st.code(coupon)
 
-        st.caption(
-            "Вероятности являются математическими оценками, "
-            "а не гарантией результата."
-        )
 st.divider()
 
 st.header("📚 История прогнозов")
@@ -233,19 +218,20 @@ if history:
 
     for created_at, coupon, saved_results in history:
 
-        with st.expander(
-            f"Прогноз от {created_at}"
-        ):
+        with st.expander("Прогноз от " + created_at):
 
-            st.write("Итоговый бланк:")
             st.code(coupon)
 
             st.dataframe(
                 json.loads(saved_results),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
 
 else:
     st.info("История прогнозов пока пуста.")
-    
+
+st.caption(
+    "Модель Пуассона не гарантирует исход матчей. "
+    "Качество прогноза зависит от точности входных данных."
+)
