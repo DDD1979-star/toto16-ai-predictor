@@ -1,5 +1,3 @@
-
-
 import math
 
 
@@ -12,26 +10,28 @@ def poisson_probability(goals, expected_goals):
 
 
 def predict_match(home_xg, away_xg):
-    home_win = 0
-    draw = 0
-    away_win = 0
 
-    for home_goals in range(11):
-        for away_goals in range(11):
+    if home_xg <= 0 or away_xg <= 0:
+        raise ValueError("xG должен быть больше нуля")
+
+    home_win = 0.0
+    draw = 0.0
+    away_win = 0.0
+
+    for h in range(11):
+        for a in range(11):
 
             probability = (
-                poisson_probability(
-                    home_goals, home_xg
-                )
-                * poisson_probability(
-                    away_goals, away_xg
-                )
+                poisson_probability(h, home_xg)
+                * poisson_probability(a, away_xg)
             )
 
-            if home_goals > away_goals:
+            if h > a:
                 home_win += probability
-            elif home_goals == away_goals:
+
+            elif h == a:
                 draw += probability
+
             else:
                 away_win += probability
 
@@ -42,4 +42,3 @@ def predict_match(home_xg, away_xg):
         "X": round(draw / total * 100, 2),
         "2": round(away_win / total * 100, 2)
     }
-
