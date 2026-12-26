@@ -4,7 +4,7 @@ import math
 import sqlite3
 import json
 from datetime import datetime
-
+from fixtures import parse_fixtures
 st.set_page_config(
     page_title="Toto 16 AI Predictor",
     page_icon="⚽",
@@ -749,3 +749,69 @@ if generate_coupon:
             "Прогнозы основаны на введённых xG. "
             "Они не являются гарантией результата."
         )
+# =========================================
+# TOTO 16 VERSION 3.3
+# FIXTURE IMPORT
+# =========================================
+
+st.divider()
+
+st.header("📥 Импорт расписания Toto 16")
+
+st.write(
+    "Вставьте список из 16 матчей. "
+    "Каждая строка должна содержать хозяев и гостей."
+)
+
+fixture_text = st.text_area(
+    "Расписание матчей",
+    placeholder=(
+        "Maccabi Haifa;Hapoel Tel Aviv\n"
+        "Beitar Jerusalem;Maccabi Tel Aviv"
+    ),
+    height=300,
+    key="fixture_import_text"
+)
+
+if st.button("ПРОВЕРИТЬ ИМПОРТ 16 МАТЧЕЙ"):
+
+    try:
+
+        imported_fixtures = parse_fixtures(
+            fixture_text
+        )
+
+        st.session_state["imported_fixtures"] = (
+            imported_fixtures
+        )
+
+        st.success(
+            f"Успешно импортировано: "
+            f"{len(imported_fixtures)} матчей"
+        )
+
+        st.dataframe(
+            [
+                {
+                    "№": i,
+                    "Хозяева": match["home"],
+                    "Гости": match["away"]
+                }
+                for i, match in enumerate(
+                    imported_fixtures, 1
+                )
+            ],
+            width="stretch",
+            hide_index=True
+        )
+
+    except ValueError as error:
+
+        st.error(str(error))
+
+
+if "imported_fixtures" in st.session_state:
+
+    st.info(
+        "Расписание сохранено в текущей сессии приложения."
+    )
