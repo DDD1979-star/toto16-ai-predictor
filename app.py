@@ -559,3 +559,34 @@ if st.button(
 
     except Exception as error:
         st.error(f"Ошибка загрузки Winner 16: {error}")
+st.divider()
+st.header("🔧 Диагностика Winner 16")
+
+if st.button("ПРОВЕРИТЬ СТРУКТУРУ САЙТА"):
+
+    try:
+        from loader import diagnose_winner16
+
+        with st.spinner("Проверяем источник..."):
+            diagnostic = diagnose_winner16()
+
+        st.success("Диагностика завершена")
+
+        st.json({
+            "status": diagnostic["status"],
+            "url": diagnostic["url"],
+            "html_length": diagnostic["html_length"],
+            "title": diagnostic["title"],
+            "tables": diagnostic["tables"],
+            "rows": diagnostic["rows"],
+            "scripts": diagnostic["scripts"]
+        })
+
+        st.text_area(
+            "Текст страницы",
+            diagnostic["text_preview"],
+            height=300
+        )
+
+    except Exception as error:
+        st.error(f"Ошибка диагностики: {error}")
