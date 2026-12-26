@@ -70,6 +70,7 @@ def load_winner16():
 
     if len(matches) != 16 or numbers != list(range(1, 17)):
         raise ValueError(
+            
             f"Ожидалось 16 матчей, найдено {len(matches)}. "
             "Данные не прошли проверку."
         )
@@ -83,3 +84,11 @@ def load_winner16():
             timezone.utc
         ).isoformat()
     }
+def check_all_sources():
+    results = []
+
+    for name, url in SOURCES.items():
+        results.append(check_source(name, url))
+
+    return results
+    
