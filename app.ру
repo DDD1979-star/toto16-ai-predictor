@@ -13,25 +13,36 @@ def poisson(k, lam):
     return math.exp(-lam) * lam**k / math.factorial(k)
 
 def predict(home_xg, away_xg):
-    p = [0.0, 0.0, 0.0]
+    p1 = 0.0
+    px = 0.0
+    p2 = 0.0
 
     for h in range(11):
         for a in range(11):
-            prob = poisson(h, home_xg) * poisson(a, away_xg)
+            probability = (
+                poisson(h, home_xg) *
+                poisson(a, away_xg)
+            )
+
             if h > a:
-                p[0] += prob
+                p1 += probability
             elif h == a:
-                p[1] += prob
+                px += probability
             else:
-                p[2] += prob
+                p2 += probability
 
-    total = sum(p)
-    return [x / total * 100 for x in p]
+    total = p1 + px + p2
 
-st.title("⚽ TOTO 16 AI PREDICTOR")
-st.caption("Интеллектуальная система анализа футбольных матчей")
+    return [
+        p1 / total * 100,
+        px / total * 100,
+        p2 / total * 100
+    ]
 
-st.info("Введите ожидаемые голы команд (xG).")
+st.title("TOTO 16 AI PREDICTOR")
+st.subheader("Футбольная аналитика")
+
+st.info("Введите команды и ожидаемые голы (xG).")
 
 data = pd.DataFrame([
     {
@@ -49,11 +60,14 @@ edited = st.data_editor(
     hide_index=True
 )
 
-if st.button("РАССЧИТАТЬ ПРОГНОЗЫ", type="primary"):
+if st.button("РАССЧИТАТЬ ПРОГНОЗЫ"):
     results = []
 
     for _, row in edited.iterrows():
-        if not row["Хозяева"] or not row["Гости"]:
+        home = str(row["Хозяева"]).strip()
+        away = str(row["Гости"]).strip()
+
+        if not home or not away:
             continue
 
         p = predict(
@@ -62,31 +76,33 @@ if st.button("РАССЧИТАТЬ ПРОГНОЗЫ", type="primary"):
         )
 
         labels = ["1", "X", "2"]
-        best = sorted(
+        order = sorted(
             range(3),
             key=lambda i: p[i],
             reverse=True
         )
 
         results.append({
-            "Матч": row["Хозяева"] + " — " + row["Гости"],
-            "Победа хозяев": round(p[0], 1),
-            "Ничья": round(p[1], 1),
-            "Победа гостей": round(p[2], 1),
-            "Основной прогноз": labels[best[0]],
-            "Двойной прогноз": labels[best[0]] + labels[best[1]]
+            "Матч": home + " - " + away,
+            "1": round(p[0], 1),
+            "X": round(p[1], 1),
+            "2": round(p[2], 1),
+            "Прогноз": labels[order[0]],
+            "Двойной исход": (
+                labels[order[0]] + labels[order[1]]
+            )
         })
 
     if results:
-        st.subheader("Результаты анализа")
+        st.success("Анализ завершён")
         st.dataframe(
             pd.DataFrame(results),
             use_container_width=True
         )
     else:
-        st.warning("Сначала заполните названия команд.")
+        st.warning("Заполните названия команд.")
 
 st.caption(
-    "Версия 1.0. Математический прототип. "
-    "xG вводятся вручную; автоматическая статистика ещё не подключена."
+    "Версия 1.0. Демонстрационная математическая модель. "
+    "Данные xG вводятся вручную."
 )
