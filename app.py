@@ -335,3 +335,77 @@ if analyze:
         width="stretch",
         hide_index=True
     )
+# ==================================
+# TOTO 16 — FOOTBALL API TEST
+# ==================================
+
+import requests
+
+st.divider()
+st.header("🌍 Подключение футбольной статистики")
+
+team_id = st.number_input(
+    "ID команды",
+    min_value=1,
+    value=57,
+    step=1,
+    key="api_team_id"
+)
+
+if st.button("ПРОВЕРИТЬ API"):
+
+    api_key = st.secrets.get(
+        "FOOTBALL_API_KEY",
+        ""
+    )
+
+    if not api_key:
+        st.error("API-ключ не найден в Secrets.")
+
+    else:
+        try:
+            url = (
+                "https://api.football-data.org/v4/"
+                f"teams/{int(team_id)}/matches"
+            )
+
+            response = requests.get(
+                url,
+                headers={
+                    "X-Auth-Token": api_key
+                },
+                params={
+                    "status": "FINISHED",
+                    "limit": 5
+                },
+                timeout=20
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                matches = data.get("matches", [])
+
+                st.success(
+                    f"API работает. Получено матчей: {len(matches)}"
+                )
+
+                for match in matches:
+                    st.write(
+                        match["homeTeam"]["name"],
+                        " — ",
+                        match["awayTeam"]["name"]
+                    )
+
+            elif response.status_code == 401:
+                st.error("API-ключ неверный или не принят.")
+
+            elif response.status_code == 403:
+                st.error("Доступ запрещён тарифом API.")
+
+            else:
+                st.error(
+                    f"Ошибка сервера: {response.status_code}"
+                )
+
+        except requests.RequestException as error:
+            st.error(f"Ошибка соединения: {error}")
