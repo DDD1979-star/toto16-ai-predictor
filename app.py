@@ -198,3 +198,45 @@ if st.button("ПРОВЕРИТЬ ИСТОЧНИКИ", width="stretch"):
             st.warning(source["status"])
 
         st.caption(source["title"])
+st.divider()
+
+st.header("🇮🇱 Автоматическая загрузка Winner 16")
+
+if st.button(
+    "ЗАГРУЗИТЬ НОВЫЙ ТУР",
+    width="stretch"
+):
+    try:
+        with st.spinner("Загружаем матчи..."):
+            data = load_winner16()
+
+        st.success(
+            f"Загружен тур № {data['round']}: "
+            f"{data['count']} матчей"
+        )
+
+        st.session_state["winner16_matches"] = data
+
+    except Exception as error:
+        st.error(f"Ошибка загрузки: {error}")
+
+if "winner16_matches" in st.session_state:
+
+    data = st.session_state["winner16_matches"]
+
+    st.subheader(f"Тур № {data['round']}")
+
+    import pandas as pd
+
+    df = pd.DataFrame(data["matches"])
+
+    st.dataframe(
+        df,
+        width="stretch",
+        hide_index=True
+    )
+
+    st.caption(
+        "Источник: Telesport. "
+        "Проверьте актуальность расписания перед использованием."
+    )
