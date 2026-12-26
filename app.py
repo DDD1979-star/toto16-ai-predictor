@@ -1,4 +1,4 @@
-
+from loader_stats import load_team_form
 
 from coupon import build_coupon
 from xg_model import estimate_xg
@@ -997,3 +997,56 @@ if history:
         })
 else:
     st.info("История пока пустая.")
+# =========================================
+# TOTO 16 VERSION 3.9.1
+# TEAM FORM API TEST
+# =========================================
+
+st.divider()
+
+st.header("⚽ Проверка автоматической формы команд")
+
+team_id_test = st.number_input(
+    "ID футбольной команды",
+    min_value=1,
+    value=57,
+    step=1,
+    key="team_id_api_test"
+)
+
+if st.button(
+    "Загрузить последние 5 матчей",
+    key="load_team_form_test",
+    width="stretch"
+):
+
+    try:
+        with st.spinner("Получаем статистику команды..."):
+
+            form = load_team_form(int(team_id_test))
+
+        st.success("Статистика успешно загружена!")
+
+        st.metric(
+            "Количество матчей",
+            form["played"]
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.metric(
+                "Забито в среднем",
+                form["scored"]
+            )
+
+        with col2:
+            st.metric(
+                "Пропущено в среднем",
+                form["conceded"]
+            )
+
+        st.json(form)
+
+    except Exception as error:
+        st.error(f"Ошибка API: {error}")
