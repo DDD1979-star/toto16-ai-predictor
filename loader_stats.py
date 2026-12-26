@@ -1,26 +1,20 @@
-
-# TOTO 16 VERSION 3.9
+# TOTO 16 VERSION 3.9.3
 # AUTOMATIC TEAM FORM LOADER
 
 import requests
 import streamlit as st
 
-
 API_URL = "https://v3.football.api-sports.io"
 
 
 def load_team_form(team_id):
-    import streamlit as st
 
-    api_key = st.secrets.get("API_FOOTBALL_KEY")
-
-    if not api_key:
-        raise ValueError("API_FOOTBALL_KEY is missing")
-
-    api_key = st.secrets.get("API_FOOTBALL_KEY")
+    api_key = st.secrets.get("API_FOOTBALL_KEY", "")
 
     if not api_key:
-        raise ValueError("API_FOOTBALL_KEY is missing")
+        raise ValueError(
+            "API_FOOTBALL_KEY is missing in Streamlit Secrets"
+        )
 
     if not str(team_id).isdigit():
         raise ValueError("Invalid team ID")
