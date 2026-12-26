@@ -2,7 +2,7 @@
 
 from coupon import build_coupon
 from xg_model import estimate_xg
-from loader import load_winner16
+from loader import load_team_form
 
 import streamlit as st
 import math
@@ -936,3 +936,61 @@ else:
             st.error(
                 f"Ошибка расчёта: {error}"
             )
+# =========================================
+# TOTO 16 VERSION 3.6.1
+# REAL WINNER 16 FIXTURE LOADER
+# =========================================
+
+st.divider()
+st.header("🇮🇱 Автоматическая загрузка Winner 16")
+
+if st.button(
+    "ЗАГРУЗИТЬ ПОСЛЕДНИЙ КУПОН WINNER 16",
+    width="stretch"
+):
+
+    try:
+
+        with st.spinner("Загружаем купон..."):
+
+            data = load_winner16()
+
+        matches = data.get("matches", [])
+
+        st.session_state["winner16_data"] = data
+
+        st.success("Загрузка завершена!")
+
+        st.write(
+            "Номер тура:",
+            data.get("round") or "Не определён"
+        )
+
+        st.write(
+            "Количество матчей:",
+            data.get("count", len(matches))
+        )
+
+        st.write(
+            "Источник:",
+            data.get("source")
+        )
+
+        if matches:
+
+            st.subheader("Загруженные матчи")
+
+            st.json(matches)
+
+        else:
+
+            st.warning(
+                "Источник доступен, но матчи не распознаны. "
+                "Нужно проверить формат страницы."
+            )
+
+    except Exception as error:
+
+        st.error(
+            f"Ошибка загрузки Winner 16: {error}"
+        )
