@@ -110,3 +110,35 @@ def check_all_sources():
 
     return results
     
+def diagnose_winner16():
+
+    response = requests.get(
+        SOURCE_URL,
+        timeout=25,
+        headers={"User-Agent": "Mozilla/5.0"}
+    )
+
+    response.raise_for_status()
+
+    soup = BeautifulSoup(
+        response.text,
+        "html.parser"
+    )
+
+    return {
+        "status": response.status_code,
+        "url": response.url,
+        "html_length": len(response.text),
+        "title": (
+            soup.title.get_text(strip=True)
+            if soup.title else "Нет заголовка"
+        ),
+        "tables": len(soup.find_all("table")),
+        "rows": len(soup.find_all("tr")),
+        "scripts": len(soup.find_all("script")),
+        "text_preview": soup.get_text(
+            " ",
+            strip=True
+        )[:5000]
+    }
+
