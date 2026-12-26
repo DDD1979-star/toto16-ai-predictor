@@ -4,7 +4,7 @@
 import streamlit as st
 import pandas as pd
 from predictor import predict_match
-
+from loader import check_all_sources
 st.set_page_config(
     page_title="Toto 16 AI Predictor",
     page_icon="⚽",
@@ -178,4 +178,23 @@ st.caption(
     "Модель Пуассона. Результаты являются "
     "статистическими оценками, а не гарантиями."
 )
+st.divider()
 
+st.header("🌐 Автоматическая проверка источников")
+
+if st.button("ПРОВЕРИТЬ ИСТОЧНИКИ", width="stretch"):
+
+    with st.spinner("Проверяем сайты..."):
+
+        sources = check_all_sources()
+
+    for source in sources:
+
+        st.write("Источник:", source["source"])
+
+        if source["status"] == "Доступен":
+            st.success(source["status"])
+        else:
+            st.warning(source["status"])
+
+        st.caption(source["title"])
