@@ -919,7 +919,7 @@ if st.button(
     try:
         with st.spinner("Получаем статистику команды..."):
 
-            form = load_team_form(int(team_id_test))
+            form = load_team_form_v2(int(team_id_test))
 
         st.success("Статистика успешно загружена!")
 
