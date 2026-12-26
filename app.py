@@ -1,4 +1,3 @@
-from loader_stats import load_team_form_v2
 
 
 from coupon import build_coupon
@@ -336,120 +335,7 @@ if analyze:
 # TOTO 16 — FOOTBALL API TEST
 # ==================================
 
-import requests
 
-st.divider()
-st.header("🌍 Подключение футбольной статистики")
-
-team_id = st.number_input(
-    "ID команды",
-    min_value=1,
-    value=57,
-    step=1,
-    key="api_team_id"
-)
-
-if st.button("ПРОВЕРИТЬ API"):
-
-    api_key = st.secrets.get(
-        "FOOTBALL_API_KEY",
-        ""
-    )
-
-    if not api_key:
-        st.error("API-ключ не найден в Secrets.")
-
-    else:
-        
-            
-        try:
-            with st.spinner("Загружаем последние матчи..."):
-                home_form = load_team_form_v2(
-                    int(home_id), api_key
-                )
-
-                away_form = load_team_form_v2(
-                    int(away_id), api_key
-                )
-
-            st.success("Статистика успешно загружена!")
-
-            c1, c2 = st.columns(2)
-
-            with c1:
-                st.subheader("Хозяева")
-                st.metric("Матчей", home_form["played"])
-                st.metric("Забито за матч", home_form["scored"])
-                st.metric("Пропущено за матч", home_form["conceded"])
-
-            with c2:
-                st.subheader("Гости")
-                st.metric("Матчей", away_form["played"])
-                st.metric("Забито за матч", away_form["scored"])
-                st.metric("Пропущено за матч", away_form["conceded"])
-
-            home_xg = estimate_xg(
-                home_form["scored"],
-                home_form["conceded"],
-                away_form["conceded"],
-                1.10
-            )
-
-            away_xg = estimate_xg(
-                away_form["scored"],
-                away_form["conceded"],
-                home_form["conceded"],
-                1.00
-            )
-
-            prediction = predict_match(home_xg, away_xg)
-
-            st.subheader("Прогноз на основе статистики")
-            st.write(f"xG хозяев: {home_xg}")
-            st.write(f"xG гостей: {away_xg}")
-
-            st.dataframe(
-                [
-                    {"Исход": "1", "Вероятность": prediction["1"]},
-                    {"Исход": "X", "Вероятность": prediction["X"]},
-                    {"Исход": "2", "Вероятность": prediction["2"]}
-                ],
-                width="stretch",
-                hide_index=True
-            )
-
-        except Exception as error:
-            st.error(f"Ошибка анализа: {error}")
-
-
-            if response.status_code == 200:
-                data = response.json()
-                matches = data.get("matches", [])
-
-                st.success(
-                    f"API работает. Получено матчей: {len(matches)}"
-                )
-
-                for match in matches:
-                    st.write(
-                        match["homeTeam"]["name"],
-                        " — ",
-                        match["awayTeam"]["name"]
-                    )
-
-            elif response.status_code == 401:
-                st.error("API-ключ неверный или не принят.")
-
-            elif response.status_code == 403:
-                st.error("Доступ запрещён тарифом API.")
-
-            else:
-                st.error(
-                    f"Ошибка сервера: {response.status_code}"
-                )
-
-        except requests.RequestException as error:
-            st.error(f"Ошибка соединения: {error}")
 # ==========================================
 # TOTO 16 VERSION 2.8
 # AUTOMATIC TEAM FORM ANALYSIS
@@ -557,6 +443,7 @@ with st.form("automatic_team_analysis"):
         width="stretch"
     )
 
+
 if run_analysis:
 
     if not api_key:
@@ -570,46 +457,28 @@ if run_analysis:
             with st.spinner("Загружаем последние матчи..."):
 
                 home_form = load_team_form_v2(
-    int(home_id), api_key
-)
+                    int(home_id), api_key
+                )
 
-away_form = load_team_form_v2(
-    int(away_id), api_key
-)
+                away_form = load_team_form_v2(
+                    int(away_id), api_key
+                )
 
             st.success("Статистика успешно загружена!")
 
-            c1, c2 = st.columns(2)
+            col1, col2 = st.columns(2)
 
-            with c1:
+            with col1:
                 st.subheader("Хозяева")
-                st.metric(
-                    "Матчей",
-                    home_form["played"]
-                )
-                st.metric(
-                    "Забито за матч",
-                    home_form["scored"]
-                )
-                st.metric(
-                    "Пропущено за матч",
-                    home_form["conceded"]
-                )
+                st.metric("Матчей", home_form["played"])
+                st.metric("Забито за матч", home_form["scored"])
+                st.metric("Пропущено за матч", home_form["conceded"])
 
-            with c2:
+            with col2:
                 st.subheader("Гости")
-                st.metric(
-                    "Матчей",
-                    away_form["played"]
-                )
-                st.metric(
-                    "Забито за матч",
-                    away_form["scored"]
-                )
-                st.metric(
-                    "Пропущено за матч",
-                    away_form["conceded"]
-                )
+                st.metric("Матчей", away_form["played"])
+                st.metric("Забито за матч", away_form["scored"])
+                st.metric("Пропущено за матч", away_form["conceded"])
 
             home_xg = estimate_xg(
                 home_form["scored"],
@@ -625,10 +494,7 @@ away_form = load_team_form_v2(
                 1.00
             )
 
-            prediction = predict_match(
-                home_xg,
-                away_xg
-            )
+            prediction = predict_match(home_xg, away_xg)
 
             st.subheader("Прогноз на основе статистики")
 
@@ -645,13 +511,9 @@ away_form = load_team_form_v2(
                 hide_index=True
             )
 
-            st.caption(
-                "Расчёт по последним доступным матчам. "
-                "Это экспериментальная модель, не гарантия результата."
-            )
-
         except Exception as error:
             st.error(f"Ошибка анализа: {error}")
+
 # =================================
 # TOTO 16 VERSION 2.9
 # DATA CONTROL
