@@ -1,0 +1,92 @@
+
+import streamlit as st
+import pandas as pd
+import math
+
+st.set_page_config(
+    page_title="Toto 16 AI Predictor",
+    page_icon="⚽",
+    layout="wide"
+)
+
+def poisson(k, lam):
+    return math.exp(-lam) * lam**k / math.factorial(k)
+
+def predict(home_xg, away_xg):
+    p = [0.0, 0.0, 0.0]
+
+    for h in range(11):
+        for a in range(11):
+            prob = poisson(h, home_xg) * poisson(a, away_xg)
+            if h > a:
+                p[0] += prob
+            elif h == a:
+                p[1] += prob
+            else:
+                p[2] += prob
+
+    total = sum(p)
+    return [x / total * 100 for x in p]
+
+st.title("⚽ TOTO 16 AI PREDICTOR")
+st.caption("Интеллектуальная система анализа футбольных матчей")
+
+st.info("Введите ожидаемые голы команд (xG).")
+
+data = pd.DataFrame([
+    {
+        "Хозяева": "",
+        "Гости": "",
+        "xG хозяев": 1.35,
+        "xG гостей": 1.05
+    }
+    for _ in range(16)
+])
+
+edited = st.data_editor(
+    data,
+    use_container_width=True,
+    hide_index=True
+)
+
+if st.button("РАССЧИТАТЬ ПРОГНОЗЫ", type="primary"):
+    results = []
+
+    for _, row in edited.iterrows():
+        if not row["Хозяева"] or not row["Гости"]:
+            continue
+
+        p = predict(
+            float(row["xG хозяев"]),
+            float(row["xG гостей"])
+        )
+
+        labels = ["1", "X", "2"]
+        best = sorted(
+            range(3),
+            key=lambda i: p[i],
+            reverse=True
+        )
+
+        results.append({
+            "Матч": row["Хозяева"] + " — " + row["Гости"],
+            "Победа хозяев": round(p[0], 1),
+            "Ничья": round(p[1], 1),
+            "Победа гостей": round(p[2], 1),
+            "Основной прогноз": labels[best[0]],
+            "Двойной прогноз": labels[best[0]] + labels[best[1]]
+        })
+
+    if results:
+        st.subheader("Результаты анализа")
+        st.dataframe(
+            pd.DataFrame(results),
+            use_container_width=True
+        )
+    else:
+        st.warning("Сначала заполните названия команд.")
+
+st.caption(
+    "Версия 1.0. Математический прототип. "
+    "xG вводятся вручную; автоматическая статистика ещё не подключена."
+)
