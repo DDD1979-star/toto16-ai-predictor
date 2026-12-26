@@ -1,7 +1,9 @@
 
 import streamlit as st
 import math
-
+import sqlite3
+import json
+from datetime import datetime
 st.set_page_config(
     page_title="Toto 16 AI Predictor",
     page_icon="⚽",
@@ -15,6 +17,67 @@ def poisson(k, xg):
 
 def predict_match(home_xg, away_xg):
     home = draw = away = 0.0
+
+DB_NAME = "toto16_history.db"
+
+
+def init_database():
+    conn = sqlite3.connect(DB_NAME)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS predictions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT,
+            coupon TEXT,
+            results TEXT
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+def save_prediction(results):
+    conn = sqlite3.connect(DB_NAME)
+
+    coupon = " | ".join(
+        str(row["Прогноз"]) for row in results
+    )
+
+    conn.execute(
+        """
+        INSERT INTO predictions
+        (created_at, coupon, results)
+        VALUES (?, ?, ?)
+        """,
+        (
+            datetime.now().isoformat(timespec="seconds"),
+            coupon,
+            json.dumps(results, ensure_ascii=False)
+        )
+    )
+
+    conn.commit()
+    conn.close()
+
+
+def load_history():
+    conn = sqlite3.connect(DB_NAME)
+
+    rows = conn.execute(
+        """
+        SELECT created_at, coupon, results
+        FROM predictions
+        ORDER BY id DESC
+        LIMIT 30
+        """
+    ).fetchall()
+
+    conn.close()
+    return rows
+
+
+init_database()
 
     for h in range(11):
         for a in range(11):
@@ -138,7 +201,8 @@ if submitted:
             })
 
         st.success("Расчёт 16 матчей завершён!")
-
+save_prediction(results)
+st.success("Прогноз сохранён в истории!")
         st.subheader("Результаты анализа")
 
         st.dataframe(
@@ -159,3 +223,29 @@ if submitted:
             "Вероятности являются математическими оценками, "
             "а не гарантией результата."
         )
+st.divider()
+
+st.header("📚 История прогнозов")
+
+history = load_history()
+
+if history:
+
+    for created_at, coupon, saved_results in history:
+
+        with st.expander(
+            f"Прогноз от {created_at}"
+        ):
+
+            st.write("Итоговый бланк:")
+            st.code(coupon)
+
+            st.dataframe(
+                json.loads(saved_results),
+                use_container_width=True,
+                hide_index=True
+            )
+
+else:
+    st.info("История прогнозов пока пуста.")
+    
