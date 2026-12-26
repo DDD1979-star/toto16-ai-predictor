@@ -18,7 +18,6 @@ def load_winner16():
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, "html.parser")
-
     text = soup.get_text(" ", strip=True)
 
     round_match = re.search(
@@ -31,11 +30,19 @@ def load_winner16():
         if round_match else None
     )
 
-    # Находим номера матчей и их названия.
+    # Поддерживаем три формата:
+    # 27/12 20:00
+    # 14'
+    # הסתיים
+
     pattern = re.compile(
         r"(?<!\d)(1[0-6]|[1-9])\s+"
-        r"(?:\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}|ת\.\s*סיום)\s*"
-        r"(.+?)\s*\?"
+        r"(?:"
+        r"\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}"
+        r"|\d{1,2}'"
+        r"|הסתיים"
+        r")\s+"
+        r"(.+?)\s+\?"
     )
 
     matches_by_number = {}
@@ -61,17 +68,14 @@ def load_winner16():
 
         home, away = parts
 
-        home = home.strip()
-        away = away.strip()
-
-        if not home or not away:
+        if not home.strip() or not away.strip():
             continue
 
         matches_by_number[number] = {
             "number": number,
             "date": "",
-            "home": home,
-            "away": away
+            "home": home.strip(),
+            "away": away.strip()
         }
 
     matches = [
@@ -88,8 +92,8 @@ def load_winner16():
     if len(matches) != 16:
 
         raise ValueError(
-            f"Найдено матчей: {len(matches)} из 16. "
-            f"Отсутствуют номера: {missing}"
+            f"Найдено {len(matches)} из 16 матчей. "
+            f"Пропущены номера: {missing}"
         )
 
     return {
@@ -101,6 +105,8 @@ def load_winner16():
             timezone.utc
         ).isoformat()
     }
+
+
 
 def check_all_sources():
     results = []
