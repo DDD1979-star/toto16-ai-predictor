@@ -8,6 +8,7 @@ SOURCE_URL = "https://www.telesport.co.il/winner-16"
 
 
 
+
 def load_winner16():
 
     response = requests.get(
@@ -30,52 +31,82 @@ def load_winner16():
         if round_match else None
     )
 
-    # Поддерживаем три формата:
-    # 27/12 20:00
-    # 14'
-    # הסתיים
+    # Убираем лишние пробелы
+    text = re.sub(r"\s+", " ", text)
 
-    pattern = re.compile(
+    # Ищем строки вида:
+    # 1 27/12 20:00 HOME - AWAY ?
+    # 3 14' Fulham 1 - 0 Brighton X
+    # 2 הסתיים HOME 1 - 2 AWAY 1
+
+    marker = re.compile(
         r"(?<!\d)(1[0-6]|[1-9])\s+"
-        r"(?:"
+        r"("
         r"\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}"
         r"|\d{1,2}'"
         r"|הסתיים"
         r")\s+"
-        r"(.+?)\s+\?"
     )
+
+    found = list(marker.finditer(text))
 
     matches_by_number = {}
 
-    for item in pattern.finditer(text):
+    for index, item in enumerate(found):
 
         number = int(item.group(1))
-        teams = item.group(2).strip()
 
-        teams = re.sub(r"\s+", " ", teams)
+        start = item.end()
 
-        if "-" not in teams:
-            continue
+        end = (
+            found[index + 1].start()
+            if index + 1 < len(found)
+            else len(text)
+        )
 
+        segment = text[start:end].strip()
+
+        # Удаляем обозначение исхода в конце
+        segment = re.sub(
+            r"\s+[1X2?]\s*$",
+            "",
+            segment
+        )
+
+        # Ищем разделитель между командами
         parts = re.split(
-            r"\s*-\s*",
-            teams,
+            r"\s+-\s+",
+            segment,
             maxsplit=1
         )
 
         if len(parts) != 2:
             continue
 
-        home, away = parts
+        home = parts[0].strip()
+        away = parts[1].strip()
 
-        if not home.strip() or not away.strip():
+        # Убираем счёт из начала или конца названий
+        home = re.sub(
+            r"\s+\d+\s*$",
+            "",
+            home
+        )
+
+        away = re.sub(
+            r"\s+\d+\s*$",
+            "",
+            away
+        )
+
+        if not home or not away:
             continue
 
         matches_by_number[number] = {
             "number": number,
-            "date": "",
-            "home": home.strip(),
-            "away": away.strip()
+            "date": item.group(2),
+            "home": home,
+            "away": away
         }
 
     matches = [
@@ -90,16 +121,15 @@ def load_winner16():
     ]
 
     if len(matches) != 16:
-
         raise ValueError(
-            f"Найдено {len(matches)} из 16 матчей. "
-            f"Пропущены номера: {missing}"
+            f"Найдено {len(matches)} из 16. "
+            f"Отсутствуют: {missing}"
         )
 
     return {
         "round": round_number,
         "matches": matches,
-        "count": len(matches),
+        "count": 16,
         "source": SOURCE_URL,
         "loaded_at": datetime.now(
             timezone.utc
