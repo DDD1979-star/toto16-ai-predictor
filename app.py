@@ -3,7 +3,7 @@
 import streamlit as st
 import math
 import pandas as pd
-
+from predictor import predict_match
 st.set_page_config(
     page_title="Toto 16 AI Predictor",
     page_icon="⚽",
@@ -27,11 +27,18 @@ st.markdown("""
 
 
 def poisson(k, lam):
-    return math.exp(-lam) * lam**k / math.factorial(k)
 
 
-def predict(home_xg, away_xg):
-    p1 = px = p2 = 0.0
+def predictprediction = predict_match(
+    match["home_xg"],
+    match["away_xg"]
+)
+
+p = [
+    prediction["1"],
+    prediction["X"],
+    prediction["2"]
+]
 
     for h in range(11):
         for a in range(11):
