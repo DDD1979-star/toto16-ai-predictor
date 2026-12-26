@@ -1,4 +1,4 @@
-
+from coupon import build_coupon
 import streamlit as st
 import math
 import sqlite3
@@ -637,3 +637,115 @@ st.caption(
     "Автоматическое обновление происходит "
     "при следующем обращении к данным."
 )
+# =========================================
+# TOTO 16 VERSION 3.1
+# FULL COUPON GENERATOR
+# =========================================
+
+st.divider()
+
+st.header("🏆 TOTO 16 — генератор полного купона")
+
+st.write(
+    "Введите данные 16 матчей и получите "
+    "общую таблицу вероятностей."
+)
+
+with st.form("coupon_generator"):
+
+    fixtures = []
+
+    for i in range(1, 17):
+
+        st.markdown(f"### Матч {i}")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            home = st.text_input(
+                "Хозяева",
+                key=f"coupon_home_{i}"
+            )
+
+            home_xg = st.number_input(
+                "xG хозяев",
+                min_value=0.1,
+                max_value=5.0,
+                value=1.3,
+                step=0.1,
+                key=f"coupon_hxg_{i}"
+            )
+
+        with col2:
+
+            away = st.text_input(
+                "Гости",
+                key=f"coupon_away_{i}"
+            )
+
+            away_xg = st.number_input(
+                "xG гостей",
+                min_value=0.1,
+                max_value=5.0,
+                value=1.1,
+                step=0.1,
+                key=f"coupon_axg_{i}"
+            )
+
+        fixtures.append({
+            "home": home,
+            "away": away,
+            "home_xg": home_xg,
+            "away_xg": away_xg
+        })
+
+        st.divider()
+
+    generate_coupon = st.form_submit_button(
+        "СФОРМИРОВАТЬ КУПОН TOTO 16",
+        width="stretch"
+    )
+
+
+if generate_coupon:
+
+    incomplete = any(
+        not match["home"].strip()
+        or not match["away"].strip()
+        for match in fixtures
+    )
+
+    if incomplete:
+
+        st.error("Заполните названия всех команд.")
+
+    else:
+
+        coupon_results = build_coupon(fixtures)
+
+        st.success("Купон из 16 матчей рассчитан!")
+
+        st.subheader("📊 Итоговая таблица")
+
+        st.dataframe(
+            coupon_results,
+            width="stretch",
+            hide_index=True
+        )
+
+        predictions = [
+            row["Прогноз"]
+            for row in coupon_results
+        ]
+
+        st.subheader("🎯 Итоговая комбинация")
+
+        st.code(
+            " | ".join(predictions)
+        )
+
+        st.caption(
+            "Прогнозы основаны на введённых xG. "
+            "Они не являются гарантией результата."
+        )
