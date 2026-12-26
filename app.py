@@ -360,23 +360,67 @@ if st.button("ПРОВЕРИТЬ API"):
         st.error("API-ключ не найден в Secrets.")
 
     else:
+        
+            
         try:
-            url = (
-                "https://api.football-data.org/v4/"
-                f"teams/{int(team_id)}/matches"
+            with st.spinner("Загружаем последние матчи..."):
+                home_form = load_team_form_v2(
+                    int(home_id), api_key
+                )
+
+                away_form = load_team_form_v2(
+                    int(away_id), api_key
+                )
+
+            st.success("Статистика успешно загружена!")
+
+            c1, c2 = st.columns(2)
+
+            with c1:
+                st.subheader("Хозяева")
+                st.metric("Матчей", home_form["played"])
+                st.metric("Забито за матч", home_form["scored"])
+                st.metric("Пропущено за матч", home_form["conceded"])
+
+            with c2:
+                st.subheader("Гости")
+                st.metric("Матчей", away_form["played"])
+                st.metric("Забито за матч", away_form["scored"])
+                st.metric("Пропущено за матч", away_form["conceded"])
+
+            home_xg = estimate_xg(
+                home_form["scored"],
+                home_form["conceded"],
+                away_form["conceded"],
+                1.10
             )
 
-            response = requests.get(
-                url,
-                headers={
-                    "X-Auth-Token": api_key
-                },
-                params={
-                    "status": "FINISHED",
-                    "limit": 5
-                },
-                timeout=20
+            away_xg = estimate_xg(
+                away_form["scored"],
+                away_form["conceded"],
+                home_form["conceded"],
+                1.00
             )
+
+            prediction = predict_match(home_xg, away_xg)
+
+            st.subheader("Прогноз на основе статистики")
+            st.write(f"xG хозяев: {home_xg}")
+            st.write(f"xG гостей: {away_xg}")
+
+            st.dataframe(
+                [
+                    {"Исход": "1", "Вероятность": prediction["1"]},
+                    {"Исход": "X", "Вероятность": prediction["X"]},
+                    {"Исход": "2", "Вероятность": prediction["2"]}
+                ],
+                width="stretch",
+                hide_index=True
+            )
+
+        except Exception as error:
+            st.error(f"Ошибка анализа: {error}")
+
 
             if response.status_code == 200:
                 data = response.json()
