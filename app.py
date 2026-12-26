@@ -409,3 +409,205 @@ if st.button("ПРОВЕРИТЬ API"):
 
         except requests.RequestException as error:
             st.error(f"Ошибка соединения: {error}")
+# ==========================================
+# TOTO 16 VERSION 2.8
+# AUTOMATIC TEAM FORM ANALYSIS
+# ==========================================
+
+def load_team_form(team_id, api_key):
+
+    url = (
+        "https://api.football-data.org/v4/"
+        f"teams/{team_id}/matches"
+    )
+
+    response = requests.get(
+        url,
+        headers={"X-Auth-Token": api_key},
+        params={
+            "status": "FINISHED",
+            "limit": 20
+        },
+        timeout=20
+    )
+
+    response.raise_for_status()
+
+    matches = response.json().get("matches", [])
+
+    matches.sort(
+        key=lambda m: m.get("utcDate", ""),
+        reverse=True
+    )
+
+    scored = []
+    conceded = []
+    recent = []
+
+    for match in matches:
+
+        home_id = match["homeTeam"]["id"]
+        away_id = match["awayTeam"]["id"]
+
+        score = match.get("score", {}).get("fullTime", {})
+
+        hg = score.get("home")
+        ag = score.get("away")
+
+        if hg is None or ag is None:
+            continue
+
+        if home_id == team_id:
+            scored.append(hg)
+            conceded.append(ag)
+
+        elif away_id == team_id:
+            scored.append(ag)
+            conceded.append(hg)
+
+        else:
+            continue
+
+        recent.append(match)
+
+        if len(scored) == 5:
+            break
+
+    if not scored:
+        raise ValueError(
+            "Нет доступных завершённых матчей команды"
+        )
+
+    return {
+        "played": len(scored),
+        "scored": round(sum(scored) / len(scored), 2),
+        "conceded": round(sum(conceded) / len(conceded), 2),
+        "matches": recent
+    }
+
+
+st.divider()
+st.header("⚽ Toto 16 — автоматическая форма команд")
+
+api_key = st.secrets.get("FOOTBALL_API_KEY", "")
+
+with st.form("automatic_team_analysis"):
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        home_id = st.number_input(
+            "ID команды хозяев",
+            min_value=1,
+            value=57,
+            key="auto_home_id"
+        )
+
+    with col2:
+        away_id = st.number_input(
+            "ID команды гостей",
+            min_value=1,
+            value=61,
+            key="auto_away_id"
+        )
+
+    run_analysis = st.form_submit_button(
+        "ЗАГРУЗИТЬ ФОРМУ КОМАНД",
+        width="stretch"
+    )
+
+if run_analysis:
+
+    if not api_key:
+        st.error("API-ключ отсутствует в Secrets.")
+
+    elif home_id == away_id:
+        st.error("Выберите две разные команды.")
+
+    else:
+        try:
+            with st.spinner("Загружаем последние матчи..."):
+
+                home_form = load_team_form(
+                    int(home_id), api_key
+                )
+
+                away_form = load_team_form(
+                    int(away_id), api_key
+                )
+
+            st.success("Статистика успешно загружена!")
+
+            c1, c2 = st.columns(2)
+
+            with c1:
+                st.subheader("Хозяева")
+                st.metric(
+                    "Матчей",
+                    home_form["played"]
+                )
+                st.metric(
+                    "Забито за матч",
+                    home_form["scored"]
+                )
+                st.metric(
+                    "Пропущено за матч",
+                    home_form["conceded"]
+                )
+
+            with c2:
+                st.subheader("Гости")
+                st.metric(
+                    "Матчей",
+                    away_form["played"]
+                )
+                st.metric(
+                    "Забито за матч",
+                    away_form["scored"]
+                )
+                st.metric(
+                    "Пропущено за матч",
+                    away_form["conceded"]
+                )
+
+            home_xg = estimate_xg(
+                home_form["scored"],
+                home_form["conceded"],
+                away_form["conceded"],
+                1.10
+            )
+
+            away_xg = estimate_xg(
+                away_form["scored"],
+                away_form["conceded"],
+                home_form["conceded"],
+                1.00
+            )
+
+            prediction = predict_match(
+                home_xg,
+                away_xg
+            )
+
+            st.subheader("Прогноз на основе статистики")
+
+            st.write(f"xG хозяев: {home_xg}")
+            st.write(f"xG гостей: {away_xg}")
+
+            st.dataframe(
+                [
+                    {"Исход": "1", "Вероятность": prediction["1"]},
+                    {"Исход": "X", "Вероятность": prediction["X"]},
+                    {"Исход": "2", "Вероятность": prediction["2"]}
+                ],
+                width="stretch",
+                hide_index=True
+            )
+
+            st.caption(
+                "Расчёт по последним доступным матчам. "
+                "Это экспериментальная модель, не гарантия результата."
+            )
+
+        except Exception as error:
+            st.error(f"Ошибка анализа: {error}")
