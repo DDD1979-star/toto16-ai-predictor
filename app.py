@@ -1,10 +1,9 @@
 from loader import load_winner16
 
-
+from loader import load_winner16, check_all_sources
 import streamlit as st
 import pandas as pd
-from predictor import predict_match
-from loader import check_all_sources
+from predictor import predict_ma
 st.set_page_config(
     page_title="Toto 16 AI Predictor",
     page_icon="⚽",
