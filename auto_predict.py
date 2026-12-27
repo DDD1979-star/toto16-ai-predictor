@@ -1,10 +1,25 @@
 import difflib
 import re
 import unicodedata
+import time
 
 import requests
 
 API_URL = "https://api.football-data.org/v4"
+API_REQUEST_INTERVAL = 6.2
+_last_api_request = 0.0
+
+
+def _api_get(url, headers, params):
+    global _last_api_request
+    elapsed = time.monotonic() - _last_api_request
+    if _last_api_request and elapsed < API_REQUEST_INTERVAL:
+        time.sleep(API_REQUEST_INTERVAL - elapsed)
+    response = requests.get(
+        url, headers=headers, params=params, timeout=25
+    )
+    _last_api_request = time.monotonic()
+    return response
 
 
 def _normalize(value):
@@ -53,12 +68,12 @@ def fetch_team_catalog(api_key):
     page_size = 500
 
     while offset < 2000:
-        response = requests.get(
+        _response = _api_get(
             f"{API_URL}/teams",
             headers=headers,
             params={"limit": page_size, "offset": offset},
-            timeout=25,
         )
+        response = _response
         if response.status_code == 401:
             raise ValueError("Football-data.org отклонил API-ключ (401).")
         if response.status_code == 403:
@@ -148,7 +163,7 @@ def fetch_team_form(team_id, api_key, venue):
     if venue not in ("HOME", "AWAY"):
         raise ValueError("Некорректный тип площадки.")
 
-    response = requests.get(
+    response = _api_get(
         f"{API_URL}/teams/{int(team_id)}/matches",
         headers={"X-Auth-Token": api_key},
         params={
@@ -156,7 +171,6 @@ def fetch_team_form(team_id, api_key, venue):
             "venue": venue,
             "limit": 20,
         },
-        timeout=25,
     )
     if response.status_code == 401:
         raise ValueError("Football-data.org отклонил API-ключ (401).")
