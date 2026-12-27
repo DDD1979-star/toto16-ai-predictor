@@ -454,19 +454,12 @@ if run_analysis:
                     away_form["conceded"]
                 )
 
-            home_xg = estimate_xg(
-                home_form["scored"],
-                home_form["conceded"],
-                away_form["conceded"],
-                1.10
+            xg_result = estimate_xg(
+                home_form,
+                away_form
             )
-
-            away_xg = estimate_xg(
-                away_form["scored"],
-                away_form["conceded"],
-                home_form["conceded"],
-                1.00
-            )
+            home_xg = xg_result["home_xg"]
+            away_xg = xg_result["away_xg"]
 
             prediction = predict_match(
                 home_xg,
