@@ -1,5 +1,4 @@
 import streamlit as st
-import math
 import sqlite3
 import json
 import time
@@ -8,8 +7,9 @@ import pandas as pd
 
 from datetime import datetime
 
-from coupon import build_coupon
+from coupon import predict_match
 from xg_model import estimate_xg
+from auto_predict import fetch_team_catalog, resolve_team, fetch_team_form
 from loader import load_winner16
 from fixtures import parse_fixtures
 from history import save_round, get_history
@@ -27,8 +27,6 @@ st.set_page_config(
 )
 
 DB_NAME = "toto16_history.db"
-
-API_URL = "https://api.football-data.org/v4"
 
 
 # =====================================
@@ -89,146 +87,14 @@ def load_history():
 init_database()
 
 
-# =====================================
-# POISSON MODEL
-# =====================================
-
-def poisson(k, xg):
-
-    return (
-        math.exp(-xg)
-        * xg ** k
-        / math.factorial(k)
-    )
+@st.cache_data(ttl=86400, show_spinner=False)
+def cached_team_catalog(api_key):
+    return fetch_team_catalog(api_key)
 
 
-def predict_match(home_xg, away_xg):
-
-    home = 0.0
-    draw = 0.0
-    away = 0.0
-
-    for h in range(16):
-
-        for a in range(16):
-
-            probability = (
-                poisson(h, home_xg)
-                * poisson(a, away_xg)
-            )
-
-            if h > a:
-                home += probability
-
-            elif h == a:
-                draw += probability
-
-            else:
-                away += probability
-
-    total = home + draw + away
-
-    if total <= 0:
-        raise ValueError("Invalid probability calculation")
-
-    return {
-        "1": round(home / total * 100, 2),
-        "X": round(draw / total * 100, 2),
-        "2": round(away / total * 100, 2)
-    }
-# =====================================
-# FOOTBALL DATA API
-# =====================================
-
-@st.cache_data(ttl=21600)
-def load_team_form_v2(team_id, api_key):
-
-    if not api_key:
-        raise ValueError("API key is missing")
-
-    team_id = int(team_id)
-
-    if team_id <= 0:
-        raise ValueError("Invalid team ID")
-
-    response = requests.get(
-        f"{API_URL}/teams/{team_id}/matches",
-        headers={
-            "X-Auth-Token": api_key
-        },
-        params={
-            "status": "FINISHED",
-            "limit": 20
-        },
-        timeout=20
-    )
-
-    if response.status_code == 401:
-        raise ValueError("Неверный API-ключ")
-
-    if response.status_code == 403:
-        raise ValueError("Доступ запрещён тарифом API")
-
-    response.raise_for_status()
-
-    matches = response.json().get("matches", [])
-
-    matches.sort(
-        key=lambda match: match.get("utcDate", ""),
-        reverse=True
-    )
-
-    scored = []
-    conceded = []
-    recent = []
-
-    for match in matches:
-
-        home_id = match["homeTeam"]["id"]
-        away_id = match["awayTeam"]["id"]
-
-        score = match.get("score", {}).get("fullTime", {})
-
-        home_goals = score.get("home")
-        away_goals = score.get("away")
-
-        if home_goals is None or away_goals is None:
-            continue
-
-        if home_id == team_id:
-
-            scored.append(home_goals)
-            conceded.append(away_goals)
-
-        elif away_id == team_id:
-
-            scored.append(away_goals)
-            conceded.append(home_goals)
-
-        else:
-            continue
-
-        recent.append({
-            "date": match.get("utcDate"),
-            "home": match["homeTeam"]["name"],
-            "away": match["awayTeam"]["name"],
-            "score": f"{home_goals}:{away_goals}"
-        })
-
-        if len(scored) >= 5:
-            break
-
-    if not scored:
-        raise ValueError(
-            "Нет завершённых матчей этой команды"
-        )
-
-    return {
-        "played": len(scored),
-        "scored": round(sum(scored) / len(scored), 2),
-        "conceded": round(sum(conceded) / len(conceded), 2),
-        "matches": recent
-    }
+@st.cache_data(ttl=21600, show_spinner=False)
+def cached_team_form(team_id, api_key, venue):
+    return fetch_team_form(team_id, api_key, venue)
 
 
 # =====================================
@@ -281,270 +147,155 @@ if st.session_state.pop("winner16_fill_pending", False):
             st.session_state[f"manual_home_{number}"] = match.get("home", "")
             st.session_state[f"manual_away_{number}"] = match.get("away", "")
 
-# =====================================
-# SECTION 1 — MANUAL PREDICTIONS
-# =====================================
-
-st.divider()
-
-st.header("1. 🎯 Прогнозирование 16 матчей")
-
-with st.form("manual_predictions"):
-
-    fixtures = []
-
-    for i in range(1, 17):
-
-        st.subheader(f"Матч {i}")
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-
-            home = st.text_input(
-                "Хозяева",
-                key=f"manual_home_{i}"
-            )
-
-            home_xg = st.number_input(
-                "xG хозяев",
-                0.1, 5.0, 1.3,
-                key=f"manual_hxg_{i}"
-            )
-
-        with col2:
-
-            away = st.text_input(
-                "Гости",
-                key=f"manual_away_{i}"
-            )
-
-            away_xg = st.number_input(
-                "xG гостей",
-                0.1, 5.0, 1.1,
-                key=f"manual_axg_{i}"
-            )
-
-        fixtures.append({
-            "home": home,
-            "away": away,
-            "home_xg": home_xg,
-            "away_xg": away_xg
-        })
-
-    calculate_manual = st.form_submit_button(
-        "РАССЧИТАТЬ 16 МАТЧЕЙ",
-        width="stretch"
-    )
-
-
-if calculate_manual:
-
-    if any(
-        not match["home"].strip()
-        or not match["away"].strip()
-        for match in fixtures
-    ):
-
-        st.error("Заполните все команды.")
-
-    else:
-
-        try:
-
-            results = build_coupon(fixtures)
-
-            st.success("Прогноз рассчитан!")
-
-            st.dataframe(
-                results,
-                use_container_width=True,
-                hide_index=True
-            )
-
-            st.subheader("Итоговая комбинация")
-
-            st.code(
-                " | ".join(
-                    row["Прогноз"]
-                    for row in results
-                )
-            )
-
-            save_prediction(results)
-
-            st.success("Прогноз сохранён.")
-
-        except Exception as error:
-
-            st.error(f"Ошибка расчёта: {error}")
-
-
-# =====================================
-# SECTION 2 — AUTOMATIC TEAM FORM
+# ========SECTION 1 — AUTOMATIC FOOTBALL PREDICTIONS
 # =====================================
 
 st.divider()
-
-st.header("2. 🤖 Автоматическая форма команд")
-
-api_key = st.secrets.get(
-    "FOOTBALL_API_KEY",
-    ""
+st.header("1. ⚽ Автоматический анализ 16 футбольных матчей")
+st.caption(
+    "Статистика загружается автоматически. xG и ID команд вручную вводить не нужно."
 )
 
-with st.form("automatic_team_analysis"):
+api_key = st.secrets.get("FOOTBALL_API_KEY", "")
 
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        home_id = st.number_input(
-            "ID команды хозяев",
-            min_value=1,
-            value=57,
-            step=1
-        )
-
-    with col2:
-
-        away_id = st.number_input(
-            "ID команды гостей",
-            min_value=1,
-            value=61,
-            step=1
-        )
-
-    run_analysis = st.form_submit_button(
-        "ЗАГРУЗИТЬ СТАТИСТИКУ",
-        width="stretch"
-    )
-
-
-if run_analysis:
+if st.button(
+    "РАССЧИТАТЬ ПРОГНОЗЫ ДЛЯ 16 МАТЧЕЙ",
+    key="automatic_winner16_predictions",
+    use_container_width=True
+):
+    coupon_data = st.session_state.get("winner16_data", {})
+    coupon_matches = coupon_data.get("matches", [])
 
     if not api_key:
-
+        st.error("FOOTBALL_API_KEY отсутствует в Streamlit Secrets.")
+    elif len(coupon_matches) != 16:
         st.error(
-            "FOOTBALL_API_KEY отсутствует в Streamlit Secrets."
+            "Сначала загрузите полный купон Winner 16: "
+            "необходимо ровно 16 матчей."
         )
-
-    elif home_id == away_id:
-
-        st.error("Выберите две разные команды.")
-
     else:
-
         try:
+            with st.spinner("Загружаем каталог футбольных команд..."):
+                team_catalog = cached_team_catalog(api_key)
 
-            with st.spinner("Загружаем статистику..."):
+            prediction_rows = []
+            skipped_rows = []
+            completed_rows = []
 
-                home_form = load_team_form_v2(
-                    int(home_id),
-                    api_key
+            progress = st.progress(0)
+            status = st.empty()
+
+            for index, match in enumerate(coupon_matches, 1):
+                home_name = str(match.get("home", "")).strip()
+                away_name = str(match.get("away", "")).strip()
+                match_number = match.get("number", index)
+
+                if str(match.get("status", "")).lower() in (
+                    "завершён", "завершен", "finished", "completed"
+                ):
+                    completed_rows.append({
+                        "№": match_number,
+                        "Матч": f"{home_name} — {away_name}",
+                        "Счёт": match.get("score", "—"),
+                        "Результат": match.get("result", "—"),
+                        "Статус": "Матч завершён — прогноз не рассчитывался"
+                    })
+                    progress.progress(index / 16)
+                    continue
+
+                status.info(f"Анализируем матч {match_number} из 16...")
+                try:
+                    home_team = resolve_team(home_name, team_catalog)
+                    away_team = resolve_team(away_name, team_catalog)
+
+                    if int(home_team["id"]) == int(away_team["id"]):
+                        raise ValueError(
+                            "Обе команды сопоставились с одной записью API."
+                        )
+
+                    home_form = cached_team_form(
+                        int(home_team["id"]), api_key, "HOME"
+                    )
+                    away_form = cached_team_form(
+                        int(away_team["id"]), api_key, "AWAY"
+                    )
+
+                    xg = estimate_xg(home_form, away_form)
+                    probabilities = predict_match(
+                        xg["home_xg"], xg["away_xg"]
+                    )
+                    best = max(probabilities, key=probabilities.get)
+
+                    prediction_rows.append({
+                        "№": match_number,
+                        "Матч": f"{home_name} — {away_name}",
+                        "xG хозяев": xg["home_xg"],
+                        "xG гостей": xg["away_xg"],
+                        "1 (%)": probabilities["1"],
+                        "X (%)": probabilities["X"],
+                        "2 (%)": probabilities["2"],
+                        "Прогноз": best,
+                        "Матчей хозяев дома": home_form["played"],
+                        "Матчей гостей в гостях": away_form["played"]
+                    })
+                except Exception as match_error:
+                    skipped_rows.append({
+                        "№": match_number,
+                        "Матч": f"{home_name} — {away_name}",
+                        "Причина": str(match_error)
+                    })
+
+                progress.progress(index / 16)
+
+            status.empty()
+            progress.empty()
+
+            if prediction_rows:
+                st.success(
+                    f"Рассчитано прогнозов: {len(prediction_rows)} из 16."
+                )
+                st.dataframe(
+                    prediction_rows,
+                    use_container_width=True,
+                    hide_index=True
+                )
+                st.subheader("Итоговая комбинация")
+                ordered = sorted(prediction_rows, key=lambda row: int(row["№"]))
+                st.code(" | ".join(
+                    f'{row["№"]}:{row["Прогноз"]}' for row in ordered
+                ))
+                save_prediction(prediction_rows)
+                st.success("Результаты сохранены в истории.")
+            else:
+                st.warning(
+                    "Не удалось рассчитать ни одного прогноза. "
+                    "Проверьте доступность лиг и команд в тарифе API."
                 )
 
-                away_form = load_team_form_v2(
-                    int(away_id),
-                    api_key
+            if skipped_rows:
+                st.warning(
+                    f"Пропущено матчей из-за отсутствия надёжных данных: "
+                    f"{len(skipped_rows)}."
+                )
+                st.dataframe(
+                    skipped_rows,
+                    use_container_width=True,
+                    hide_index=True
                 )
 
-            st.success("Статистика загружена!")
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.subheader("Хозяева")
-
-                st.metric(
-                    "Матчей",
-                    home_form["played"]
+            if completed_rows:
+                st.info("Уже завершённые матчи купона:")
+                st.dataframe(
+                    completed_rows,
+                    use_container_width=True,
+                    hide_index=True
                 )
-
-                st.metric(
-                    "Забито",
-                    home_form["scored"]
-                )
-
-                st.metric(
-                    "Пропущено",
-                    home_form["conceded"]
-                )
-
-            with col2:
-
-                st.subheader("Гости")
-
-                st.metric(
-                    "Матчей",
-                    away_form["played"]
-                )
-
-                st.metric(
-                    "Забито",
-                    away_form["scored"]
-                )
-
-                st.metric(
-                    "Пропущено",
-                    away_form["conceded"]
-                )
-
-            xg_result = estimate_xg(
-                home_form,
-                away_form
-            )
-            home_xg = xg_result["home_xg"]
-            away_xg = xg_result["away_xg"]
-
-            prediction = predict_match(
-                home_xg,
-                away_xg
-            )
-
-            st.subheader("Прогноз матча")
-
-            col1, col2 = st.columns(2)
-
-            col1.metric("xG хозяев", home_xg)
-            col2.metric("xG гостей", away_xg)
-
-            st.dataframe(
-                [
-                    {
-                        "Исход": "1",
-                        "Вероятность": prediction["1"]
-                    },
-                    {
-                        "Исход": "X",
-                        "Вероятность": prediction["X"]
-                    },
-                    {
-                        "Исход": "2",
-                        "Вероятность": prediction["2"]
-                    }
-                ],
-                use_container_width=True,
-                hide_index=True
-            )
-
-            with st.expander("Последние матчи хозяев"):
-
-                st.dataframe(home_form["matches"])
-
-            with st.expander("Последние матчи гостей"):
-
-                st.dataframe(away_form["matches"])
-
-        except requests.RequestException as error:
-
-            st.error(f"Ошибка соединения API: {error}")
 
         except Exception as error:
+            st.error(f"Не удалось запустить автоматический анализ: {error}")
 
-            st.error(f"Ошибка анализа: {error}")
-# =========================================
+
+
 # TOTO 16 VERSION 4.1
 # WINNER 16 LOADER
 # =========================================
