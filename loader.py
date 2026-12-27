@@ -17,71 +17,72 @@ def load_winner16():
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, "html.parser")
-    text = soup.get_text(" ", strip=True)
+    page_text = soup.get_text(" ", strip=True)
 
-    round_match = re.search(
-        r"מחזור\s*:\s*(\d+)",
-        text
-    )
+    # Parse only the current Winner 16 coupon, not navigation,
+    # live-score widgets, or other round snippets elsewhere on the page.
+    coupon_start = page_text.find("מחזור נוכחי")
+    if coupon_start >= 0:
+        coupon_text = page_text[coupon_start:]
+    else:
+        coupon_text = page_text
 
-    round_number = (
-        round_match.group(1)
-        if round_match else None
-    )
+    # The current coupon heading is shown as "מחזור: 265101".
+    round_match = re.search(r"מחזור\s*:\s*(\d+)", coupon_text)
+    round_number = round_match.group(1) if round_match else None
 
-    # Telesport uses different text layouts for upcoming and
-    # completed fixtures. Upcoming games end with "?", while
-    # completed games include the score and a 1/X/2 result marker.
+    # Keep only the coupon body after its round number.
+    if round_match:
+        coupon_text = coupon_text[round_match.end():]
+
+    # Telesport may append footer/navigation text after the coupon.
+    for marker in ("לוחות לוח תוצאות", "18+ על פי החוק"):
+        marker_pos = coupon_text.find(marker)
+        if marker_pos >= 0:
+            coupon_text = coupon_text[:marker_pos]
+
     upcoming_pattern = re.compile(
         r"(?<!\d)(1[0-6]|[1-9])\s+"
         r"(\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2})\s*"
-        r"(.+?)-(.+?)\?"
+        r"(.+?)\s*-\s*(.+?)\?"
     )
     completed_pattern = re.compile(
-        r"(?<!\d)(1[0-6]|[1-9])\s*הסתיים\s*"
-        r"(.+?)\s+\d+\s*-\s*\d+\s*(.+?)\s*[1-2X]"
+        r"(?<!\d)(1[0-6]|[1-9])\s+הסתיים\s+"
+        r"(.+?)\s+(\d{1,2})\s*-\s*(\d{1,2})\s+"
+        r"(.+?)\s+([1X2])"
     )
 
     found = {}
 
-    for item in upcoming_pattern.finditer(text):
+    for item in upcoming_pattern.finditer(coupon_text):
         number = int(item.group(1))
-        date_time = item.group(2)
-        home = item.group(3).strip()
-        away = item.group(4).strip()
-        found.setdefault(number, {
+        found[number] = {
             "number": number,
-            "date": date_time,
-            "home": re.sub(r"\s+", " ", home),
-            "away": re.sub(r"\s+", " ", away)
-        })
+            "date": item.group(2).strip(),
+            "home": re.sub(r"\s+", " ", item.group(3)).strip(),
+            "away": re.sub(r"\s+", " ", item.group(4)).strip(),
+            "status": "Предстоящий"
+        }
 
-    for item in completed_pattern.finditer(text):
+    for item in completed_pattern.finditer(coupon_text):
         number = int(item.group(1))
-        home = item.group(2).strip()
-        away = item.group(3).strip()
-        found.setdefault(number, {
+        found[number] = {
             "number": number,
             "date": "הסתיים",
-            "home": re.sub(r"\s+", " ", home),
-            "away": re.sub(r"\s+", " ", away)
-        })
+            "home": re.sub(r"\s+", " ", item.group(2)).strip(),
+            "away": re.sub(r"\s+", " ", item.group(5)).strip(),
+            "score": f"{item.group(3)}-{item.group(4)}",
+            "result": item.group(6),
+            "status": "Завершён"
+        }
 
-    matches = [
-        found[number]
-        for number in sorted(found)
-    ]
-
-    missing = [
-        number
-        for number in range(1, 17)
-        if number not in found
-    ]
+    matches = [found[number] for number in sorted(found)]
+    missing = [number for number in range(1, 17) if number not in found]
 
     if missing:
         raise ValueError(
-            f"Найдено матчей: {len(matches)} из 16. "
-            f"Отсутствуют номера: {missing}"
+            f"Тур {round_number or 'не определён'}: найдено матчей "
+            f"{len(matches)} из 16. Отсутствуют номера: {missing}"
         )
 
     return {
@@ -89,12 +90,8 @@ def load_winner16():
         "matches": matches,
         "count": len(matches),
         "source": SOURCE_URL,
-        "loaded_at": datetime.now(
-            timezone.utc
-        ).isoformat()
+        "loaded_at": datetime.now(timezone.utc).isoformat()
     }
-
-
 
 
 def check_all_sources():
