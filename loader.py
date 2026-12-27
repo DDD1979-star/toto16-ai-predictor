@@ -29,48 +29,43 @@ def load_winner16():
         if round_match else None
     )
 
-    # Ищем номер матча, затем дату/время
-    # или минуту текущего матча.
-    pattern = re.compile(
+    # Telesport uses different text layouts for upcoming and
+    # completed fixtures. Upcoming games end with "?", while
+    # completed games include the score and a 1/X/2 result marker.
+    upcoming_pattern = re.compile(
         r"(?<!\d)(1[0-6]|[1-9])\s+"
-        r"("
-        r"\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2}"
-        r"|"
-        r"\d{1,2}'"
-        r"|"
-        r"הסתיים"
-        r")\s+"
-        r"(.+?)\s+\?"
+        r"(\d{1,2}/\d{1,2}\s+\d{1,2}:\d{2})\s*"
+        r"(.+?)-(.+?)\?"
+    )
+    completed_pattern = re.compile(
+        r"(?<!\d)(1[0-6]|[1-9])\s*הסתיים\s*"
+        r"(.+?)\s+\d+\s*-\s*\d+\s*(.+?)\s*[1-2X]"
     )
 
     found = {}
 
-    for item in pattern.finditer(text):
-
+    for item in upcoming_pattern.finditer(text):
         number = int(item.group(1))
         date_time = item.group(2)
-        teams = item.group(3).strip()
+        home = item.group(3).strip()
+        away = item.group(4).strip()
+        found.setdefault(number, {
+            "number": number,
+            "date": date_time,
+            "home": re.sub(r"\s+", " ", home),
+            "away": re.sub(r"\s+", " ", away)
+        })
 
-        teams = re.sub(r"\s+", " ", teams)
-
-        parts = re.split(
-            r"\s+-\s+",
-            teams,
-            maxsplit=1
-        )
-
-        if len(parts) != 2:
-            continue
-
-        home, away = parts
-
-        if number not in found:
-            found[number] = {
-                "number": number,
-                "date": date_time,
-                "home": home.strip(),
-                "away": away.strip()
-            }
+    for item in completed_pattern.finditer(text):
+        number = int(item.group(1))
+        home = item.group(2).strip()
+        away = item.group(3).strip()
+        found.setdefault(number, {
+            "number": number,
+            "date": "הסתיים",
+            "home": re.sub(r"\s+", " ", home),
+            "away": re.sub(r"\s+", " ", away)
+        })
 
     matches = [
         found[number]
