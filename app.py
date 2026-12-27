@@ -137,17 +137,8 @@ if now_ts - last_check >= 600:
         # Keep the last successfully loaded coupon if Telesport is temporarily unavailable.
         st.session_state["winner16_auto_error"] = str(auto_error)
 
-# Apply an imported Winner 16 coupon before the text-input widgets are created.
-# Streamlit requires widget state to be set before those widgets are instantiated.
-if st.session_state.pop("winner16_fill_pending", False):
-    imported_matches = st.session_state.get("winner16_data", {}).get("matches", [])
-    for match in imported_matches:
-        number = match.get("number")
-        if isinstance(number, int) and 1 <= number <= 16:
-            st.session_state[f"manual_home_{number}"] = match.get("home", "")
-            st.session_state[f"manual_away_{number}"] = match.get("away", "")
-
-# ========SECTION 1 — AUTOMATIC FOOTBALL PREDICTIONS
+# =====================================
+# SECTION 1 — AUTOMATIC FOOTBALL PREDICTIONS
 # =====================================
 
 st.divider()
