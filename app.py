@@ -2,6 +2,7 @@ import streamlit as st
 import math
 import sqlite3
 import json
+import time
 import requests
 import pandas as pd
 
@@ -244,6 +245,30 @@ st.info(
     "Математическая модель футбольных прогнозов. "
     "Все результаты являются вероятностными оценками."
 )
+
+# Check Telesport automatically on first page load and every 10 minutes.
+# Only replace the form values when a different round is detected, so routine
+# refreshes do not overwrite manual edits during the same round.
+now_ts = time.time()
+last_check = st.session_state.get("winner16_last_check", 0)
+if now_ts - last_check >= 600:
+    st.session_state["winner16_last_check"] = now_ts
+    try:
+        latest_coupon = load_winner16()
+        previous_coupon = st.session_state.get("winner16_data", {})
+        previous_round = previous_coupon.get("round")
+        latest_round = latest_coupon.get("round")
+
+        if not previous_coupon or (
+            latest_round and latest_round != previous_round
+        ):
+            st.session_state["winner16_data"] = latest_coupon
+            st.session_state["winner16_fill_pending"] = True
+            if previous_round and latest_round != previous_round:
+                st.session_state["winner16_round_updated"] = True
+    except Exception as auto_error:
+        # Keep the last successfully loaded coupon if Telesport is temporarily unavailable.
+        st.session_state["winner16_auto_error"] = str(auto_error)
 
 # Apply an imported Winner 16 coupon before the text-input widgets are created.
 # Streamlit requires widget state to be set before those widgets are instantiated.
@@ -525,6 +550,12 @@ if run_analysis:
 
 st.divider()
 st.header("🇮🇱 Автоматическая загрузка Winner 16")
+
+st.caption("Автоматическая проверка нового тура при открытии приложения и затем каждые 10 минут.")
+if st.session_state.pop("winner16_round_updated", False):
+    st.success("Обнаружен новый тур! Матчи формы автоматически обновлены.")
+if st.session_state.get("winner16_auto_error"):
+    st.warning("Не удалось автоматически проверить Telesport. Сохраняем последний успешно загруженный купон.")
 
 if st.button(
     "ЗАГРУЗИТЬ ПОСЛЕДНИЙ КУПОН WINNER 16",
