@@ -550,21 +550,26 @@ if st.button(
         st.session_state["winner16_fill_pending"] = True
         st.rerun()
 
-        st.subheader(
-            f"Тур: {data.get('round', 'Не определён')}"
-        )
-
-        if matches:
-            st.dataframe(
-                matches,
-                use_container_width=True,
-                hide_index=True
-            )
-        else:
-            st.error("Список матчей пуст.")
-
     except Exception as error:
         st.error(f"Ошибка загрузки Winner 16: {error}")
+
+# Keep the imported coupon visible after st.rerun().
+loaded_winner16 = st.session_state.get("winner16_data")
+if loaded_winner16:
+    st.subheader(
+        f"Текущий тур: {loaded_winner16.get('round') or 'номер не определён'}"
+    )
+    st.caption("Загруженные матчи последнего доступного купона Winner 16")
+    loaded_matches = loaded_winner16.get("matches", [])
+    if loaded_matches:
+        st.dataframe(
+            loaded_matches,
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.warning("Список матчей пуст.")
+
 st.divider()
 st.header("🔧 Диагностика Winner 16")
 
