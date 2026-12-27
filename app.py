@@ -255,6 +255,7 @@ if now_ts - last_check >= 600:
     st.session_state["winner16_last_check"] = now_ts
     try:
         latest_coupon = load_winner16()
+        st.session_state.pop("winner16_auto_error", None)
         previous_coupon = st.session_state.get("winner16_data", {})
         previous_round = previous_coupon.get("round")
         latest_round = latest_coupon.get("round")
